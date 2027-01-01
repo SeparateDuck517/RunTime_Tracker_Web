@@ -14,6 +14,7 @@ export function pageConfig() {
             WEB_DEVICE_COUNT: true,      // 设备统计卡片
             WEB_COMMENT: true,           // 评论区
             WEB_AI_SUMMARY: true,        // AI总结
+            WEB_HEALTH: true,            // 心率与血氧面板
             // Giscus 评论系统配置
             GISCUS_REPO: '',             // GitHub 仓库
             GISCUS_REPOID: '',           // 仓库 ID

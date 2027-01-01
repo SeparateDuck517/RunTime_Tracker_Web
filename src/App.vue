@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import DeviceList from './components/DeviceList.vue';
 import GiscusComments from './components/GiscusComments.vue';
 import Footer from "./components/Footer.vue";
@@ -8,12 +8,14 @@ import Header from "./components/Header.vue";
 import Toast from "./components/Toast.vue";
 import LoadingSkeleton from "./components/LoadingSkeleton.vue";
 import DeviceCountCard from "./components/DeviceCountCard.vue";
+import HealthSummaryCard from "./components/HealthSummaryCard.vue";
 import StatsPanel from "./components/StatsPanel.vue";
 import DarkModeToggle from "./components/DarkModeToggle.vue";
 import { pageConfig } from "./composables/pageConfig.js";
 import { useToast } from "./composables/useToast.js";
 import { useDevices } from "./composables/useDevices.js";
 import { useStatsState } from "./composables/useStatsState.js";
+import { useHealth } from "./composables/useHealth.js";
 
 // ===== 配置管理 =====
 const { pageConfigs, isLoading: configLoading, fetchFlags } = pageConfig();
@@ -42,8 +44,28 @@ const showSummary = computed(() =>
     isPageReady.value && (pageConfigs.value?.config?.WEB_SUMMARY ?? true)
 );
 
+const showHealth = computed(() =>
+    isPageReady.value && (pageConfigs.value?.config?.WEB_HEALTH ?? true)
+);
+
 // ===== Toast =====
 const { toast, showToast } = useToast();
+
+// ===== 心率与血氧 =====
+const {
+    latest: healthLatest,
+    loading: healthLoading,
+    fetchLatest: fetchHealthLatest
+} = useHealth();
+
+let healthRefreshTimer = null;
+
+const handleRefresh = () => {
+    refreshStats();
+    if (showHealth.value) {
+        fetchHealthLatest();
+    }
+};
 
 // ===== 设备管理 =====
 const {
@@ -77,16 +99,36 @@ onMounted(async () => {
         isPageReady.value = true;
 
         // 并行加载数据
-        await Promise.all([
+        const tasks = [
             fetchDevices(),
             fetchClientIp()
-        ]);
+        ];
+        if (showHealth.value) {
+            tasks.push(fetchHealthLatest());
+        }
+        await Promise.all(tasks);
     } catch (err) {
         console.error('❌ 初始化失败:', err);
         isPageReady.value = true;
     }
 
     setupAutoRefresh();
+
+    if (healthRefreshTimer) {
+        clearInterval(healthRefreshTimer);
+    }
+    healthRefreshTimer = setInterval(() => {
+        if (showHealth.value) {
+            fetchHealthLatest();
+        }
+    }, 60000);
+});
+
+onUnmounted(() => {
+    if (healthRefreshTimer) {
+        clearInterval(healthRefreshTimer);
+        healthRefreshTimer = null;
+    }
 });
 </script>
 
@@ -110,6 +152,16 @@ onMounted(async () => {
         <div class="space-y-6">
           <!-- 设备统计卡片 -->
           <DeviceCountCard v-if="showDeviceCount" :devices="devices" />
+
+          <!-- 实时心率与血氧卡片 -->
+          <HealthSummaryCard
+              v-if="showHealth"
+              :latest="healthLatest"
+              :loading="healthLoading"
+              :active="selectedDevice === '__health__'"
+              @select="selectedDevice = '__health__'"
+              @refresh="fetchHealthLatest"
+          />
 
           <!-- 评论区组件 -->
           <GiscusComments
@@ -157,11 +209,15 @@ onMounted(async () => {
               :stats-type="statsType"
               :time-offset="timeOffset"
               :show-ai-summary="showAISummary"
+              :show-health="showHealth"
+              :health-latest="healthLatest"
+              :server-tz-offset="serverTzOffset"
               :stats-key="statsKey"
               :is-refreshing="isRefreshing"
               :has-real-devices="hasRealDevices"
               @stats-update="handleStatsUpdate"
-              @refresh="refreshStats"
+              @refresh="handleRefresh"
+              @select-health="selectedDevice = '__health__'"
           />
         </div>
       </div>

@@ -1,5 +1,6 @@
 <script setup>
 import DeviceStats from './DeviceStats.vue';
+import HealthStats from './HealthStats.vue';
 
 const props = defineProps({
   selectedDevice: {
@@ -26,6 +27,18 @@ const props = defineProps({
     type: Boolean,
     default: true
   },
+  showHealth: {
+    type: Boolean,
+    default: false
+  },
+  healthLatest: {
+    type: Object,
+    default: null
+  },
+  serverTzOffset: {
+    type: Number,
+    default: 8
+  },
   statsKey: {
     type: Number,
     required: true
@@ -40,7 +53,7 @@ const props = defineProps({
   }
 });
 
-const emit = defineEmits(['stats-update', 'refresh']);
+const emit = defineEmits(['stats-update', 'refresh', 'select-health']);
 
 const handleStatsUpdate = (stats) => {
   emit('stats-update', stats);
@@ -51,31 +64,45 @@ const handleStatsUpdate = (stats) => {
   <div class="bg-white rounded-lg not-dark:shadow-md p-6 sticky top-40 dark:bg-[#181a1b]">
     <div class="flex justify-between items-center mb-4">
       <h2 class="text-xl font-semibold flex items-center gap-2">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg v-if="selectedDevice === '__health__'" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12h4l2-7 4 14 2-7h6" />
+        </svg>
+        <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
         </svg>
-        <span v-if="selectedDevice !== 'summary'">{{ selectedDevice }} 使用统计</span>
+        <span v-if="selectedDevice === '__health__'">心率与血氧记录</span>
+        <span v-else-if="selectedDevice !== 'summary'">{{ selectedDevice }} 使用统计</span>
         <span v-else>总览</span>
       </h2>
 
-      <button
-        v-if="selectedDevice"
-        @click="emit('refresh')"
-        class="px-3 py-1 text-sm bg-gray-100 rounded-md hover:bg-gray-200 transition-colors dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
-      >
-        <span class="flex items-center">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            class="h-4 w-4 mr-1 stroke-current"
-            fill="none"
-            viewBox="0 0 24 24"
-            :class="{ 'animate-spin': isRefreshing }"
-          >
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-          </svg>
-          刷新
-        </span>
-      </button>
+      <div class="flex items-center gap-2">
+        <button
+          v-if="showHealth && selectedDevice !== '__health__'"
+          @click="emit('select-health')"
+          class="px-3 py-1 text-sm bg-rose-50 text-rose-600 rounded-md hover:bg-rose-100 transition-colors dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/50"
+        >
+          心率血氧
+        </button>
+
+        <button
+          v-if="selectedDevice"
+          @click="emit('refresh')"
+          class="px-3 py-1 text-sm bg-gray-100 rounded-md hover:bg-gray-200 transition-colors dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+        >
+          <span class="flex items-center">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-4 w-4 mr-1 stroke-current"
+              fill="none"
+              viewBox="0 0 24 24"
+              :class="{ 'animate-spin': isRefreshing }"
+            >
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+            </svg>
+            刷新
+          </span>
+        </button>
+      </div>
     </div>
 
     <!-- 刷新时显示加载遮罩 -->
@@ -94,8 +121,19 @@ const handleStatsUpdate = (stats) => {
       </div>
     </transition>
 
+    <HealthStats
+      v-if="selectedDevice === '__health__'"
+      :stats-type="statsType"
+      :time-offset="timeOffset"
+      :date="selectedDate"
+      :server-tz-offset="serverTzOffset"
+      :refresh-trigger="statsKey"
+      :latest="healthLatest"
+      @stats-update="handleStatsUpdate"
+    />
+
     <DeviceStats
-      v-if="hasRealDevices && selectedDevice"
+      v-else-if="hasRealDevices && selectedDevice"
       :key="statsKey"
       :device-id="selectedDevice"
       :device-info="deviceInfo"
