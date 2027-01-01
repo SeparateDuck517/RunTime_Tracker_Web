@@ -70,7 +70,7 @@ const handleStatsUpdate = (stats) => {
         <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
         </svg>
-        <span v-if="selectedDevice === '__health__'">心率与血氧记录</span>
+        <span v-if="selectedDevice === '__health__'">健康体征记录</span>
         <span v-else-if="selectedDevice !== 'summary'">{{ selectedDevice }} 使用统计</span>
         <span v-else>总览</span>
       </h2>
@@ -81,7 +81,7 @@ const handleStatsUpdate = (stats) => {
           @click="emit('select-health')"
           class="px-3 py-1 text-sm bg-rose-50 text-rose-600 rounded-md hover:bg-rose-100 transition-colors dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/50"
         >
-          心率血氧
+          健康体征
         </button>
 
         <button

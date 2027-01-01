@@ -7,6 +7,8 @@ import {
   PointElement,
   LineElement,
   LineController,
+  BarElement,
+  BarController,
   Filler,
   Title,
   Tooltip,
@@ -19,6 +21,8 @@ Chart.register(
   PointElement,
   LineElement,
   LineController,
+  BarElement,
+  BarController,
   Filler,
   Title,
   Tooltip,
@@ -28,13 +32,21 @@ Chart.register(
 const props = defineProps({
   metric: {
     type: String,
-    required: true // 'heart_rate' | 'spo2'
+    required: true // 'heart_rate' | 'spo2' | 'stress' | 'steps'
   },
   mode: {
     type: String,
     default: 'daily' // 'daily' | 'weekly' | 'monthly'
   },
   points: {
+    type: Array,
+    default: () => []
+  },
+  hourlyValues: {
+    type: Array,
+    default: () => []
+  },
+  hourlyLabels: {
     type: Array,
     default: () => []
   },
@@ -55,34 +67,120 @@ const buildConfig = () => {
   const textColor = dark ? '#cbd5e1' : '#475569';
   const gridColor = dark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(148, 163, 184, 0.25)';
 
+  // 步数使用柱状图（日：24小时分布；周/月：每日总步数）
+  if (props.metric === 'steps') {
+    if (props.mode === 'daily') {
+      const labels = props.hourlyLabels.length === 24
+        ? props.hourlyLabels
+        : Array.from({ length: 24 }, (_, i) => `${i}时`);
+      const values = props.hourlyValues.length === 24
+        ? props.hourlyValues
+        : Array(24).fill(0);
+      return {
+        chartType: 'bar',
+        labels,
+        datasets: [
+          {
+            label: '每小时步数',
+            data: values,
+            backgroundColor: 'rgba(16, 185, 129, 0.65)',
+            borderColor: '#10b981',
+            borderWidth: 1,
+            borderRadius: 4
+          }
+        ],
+        beginAtZero: true,
+        suggestedMin: 0,
+        suggestedMax: Math.max(500, ...values),
+        unit: '步',
+        showLegend: false,
+        textColor,
+        gridColor
+      };
+    }
+
+    const labels = props.days.map(d => d.label);
+    const values = props.days.map(d => d.steps?.total ?? 0);
+    return {
+      chartType: 'bar',
+      labels,
+      datasets: [
+        {
+          label: '每日总步数',
+          data: values,
+          backgroundColor: 'rgba(16, 185, 129, 0.65)',
+          borderColor: '#10b981',
+          borderWidth: 1,
+          borderRadius: 4
+        }
+      ],
+      beginAtZero: true,
+      suggestedMin: 0,
+      suggestedMax: Math.max(2000, ...values),
+      unit: '步',
+      showLegend: false,
+      textColor,
+      gridColor
+    };
+  }
+
+  // 心率 / 血氧 / 压力 均使用折线图
   const isHr = props.metric === 'heart_rate';
+  const isStress = props.metric === 'stress';
 
   if (props.mode === 'daily') {
     const labels = props.points.map(p => p.time);
     const values = props.points.map(p => p.value);
-    const minVal = values.length > 0 ? Math.min(...values) : (isHr ? 50 : 92);
-    const maxVal = values.length > 0 ? Math.max(...values) : (isHr ? 110 : 100);
-    const radius = isHr ? (values.length > 120 ? 0 : 2) : 3;
+    const minVal = values.length > 0 ? Math.min(...values) : (isHr ? 50 : (isStress ? 20 : 92));
+    const maxVal = values.length > 0 ? Math.max(...values) : (isHr ? 110 : (isStress ? 80 : 100));
+
+    let borderColor = '#0ea5e9';
+    let backgroundColor = 'rgba(14, 165, 233, 0.12)';
+    let label = '血氧 SpO₂ (%)';
+    let unit = '%';
+    let radius = 3;
+    let suggestedMin = Math.min(90, Math.floor(minVal - 2));
+    let suggestedMax = 100;
+
+    if (isHr) {
+      borderColor = '#f43f5e';
+      backgroundColor = 'rgba(244, 63, 94, 0.12)';
+      label = '心率 (bpm)';
+      unit = 'bpm';
+      radius = values.length > 120 ? 0 : 2;
+      suggestedMin = Math.min(45, Math.floor(minVal - 5));
+      suggestedMax = Math.max(120, Math.ceil(maxVal + 5));
+    } else if (isStress) {
+      borderColor = '#8b5cf6';
+      backgroundColor = 'rgba(139, 92, 246, 0.14)';
+      label = '压力 (分)';
+      unit = '分';
+      radius = 3;
+      suggestedMin = 0;
+      suggestedMax = Math.max(80, Math.ceil(maxVal + 10));
+    }
 
     return {
+      chartType: 'line',
       labels,
       datasets: [
         {
-          label: isHr ? '心率 (bpm)' : '血氧 SpO₂ (%)',
+          label,
           data: values,
-          borderColor: isHr ? '#f43f5e' : '#0ea5e9',
-          backgroundColor: isHr ? 'rgba(244, 63, 94, 0.12)' : 'rgba(14, 165, 233, 0.12)',
+          borderColor,
+          backgroundColor,
           borderWidth: 2,
           fill: true,
-          tension: isHr ? 0.3 : 0.2,
+          tension: isHr ? 0.3 : 0.25,
           pointRadius: radius,
           pointHoverRadius: 5,
-          pointBackgroundColor: isHr ? '#f43f5e' : '#0ea5e9'
+          pointBackgroundColor: borderColor
         }
       ],
-      suggestedMin: isHr ? Math.min(45, Math.floor(minVal - 5)) : Math.min(90, Math.floor(minVal - 2)),
-      suggestedMax: isHr ? Math.max(120, Math.ceil(maxVal + 5)) : 100,
-      unit: isHr ? 'bpm' : '%',
+      beginAtZero: isStress,
+      suggestedMin,
+      suggestedMax,
+      unit,
       showLegend: false,
       textColor,
       gridColor
@@ -93,6 +191,7 @@ const buildConfig = () => {
   const labels = props.days.map(d => d.label);
   if (isHr) {
     return {
+      chartType: 'line',
       labels,
       datasets: [
         {
@@ -129,9 +228,59 @@ const buildConfig = () => {
           pointRadius: 3
         }
       ],
+      beginAtZero: false,
       suggestedMin: 45,
       suggestedMax: 130,
       unit: 'bpm',
+      showLegend: true,
+      textColor,
+      gridColor
+    };
+  }
+
+  if (isStress) {
+    return {
+      chartType: 'line',
+      labels,
+      datasets: [
+        {
+          label: '最高压力',
+          data: props.days.map(d => d.stress?.max ?? null),
+          borderColor: '#f97316',
+          backgroundColor: 'rgba(249, 115, 22, 0.08)',
+          borderWidth: 1.5,
+          borderDash: [5, 4],
+          tension: 0.25,
+          spanGaps: true,
+          pointRadius: 3
+        },
+        {
+          label: '平均压力',
+          data: props.days.map(d => d.stress?.avg ?? null),
+          borderColor: '#8b5cf6',
+          backgroundColor: 'rgba(139, 92, 246, 0.14)',
+          borderWidth: 2.5,
+          fill: true,
+          tension: 0.25,
+          spanGaps: true,
+          pointRadius: 3.5
+        },
+        {
+          label: '最低压力',
+          data: props.days.map(d => d.stress?.min ?? null),
+          borderColor: '#22c55e',
+          backgroundColor: 'rgba(34, 197, 94, 0.08)',
+          borderWidth: 1.5,
+          borderDash: [4, 4],
+          tension: 0.25,
+          spanGaps: true,
+          pointRadius: 3
+        }
+      ],
+      beginAtZero: true,
+      suggestedMin: 0,
+      suggestedMax: 100,
+      unit: '分',
       showLegend: true,
       textColor,
       gridColor
@@ -144,6 +293,7 @@ const buildConfig = () => {
   const minSpo2 = allSpo2.length > 0 ? Math.min(...allSpo2) : 92;
 
   return {
+    chartType: 'line',
     labels,
     datasets: [
       {
@@ -169,6 +319,7 @@ const buildConfig = () => {
         pointRadius: 3
       }
     ],
+    beginAtZero: false,
     suggestedMin: Math.min(90, Math.floor(minSpo2 - 2)),
     suggestedMax: 100,
     unit: '%',
@@ -191,7 +342,7 @@ const renderChart = () => {
   if (cfg.labels.length === 0) return;
 
   chartInstance = new Chart(ctx, {
-    type: 'line',
+    type: cfg.chartType,
     data: {
       labels: cfg.labels,
       datasets: cfg.datasets
@@ -217,7 +368,8 @@ const renderChart = () => {
             label: (context) => {
               const v = context.parsed.y;
               if (v === null || v === undefined) return `${context.dataset.label}: --`;
-              return `${context.dataset.label}: ${v} ${cfg.unit}`;
+              const display = cfg.unit === '步' ? Number(v).toLocaleString() : v;
+              return `${context.dataset.label}: ${display} ${cfg.unit}`;
             }
           }
         }
@@ -234,6 +386,7 @@ const renderChart = () => {
           }
         },
         y: {
+          beginAtZero: cfg.beginAtZero,
           suggestedMin: cfg.suggestedMin,
           suggestedMax: cfg.suggestedMax,
           ticks: {
@@ -282,7 +435,11 @@ onUnmounted(() => {
   }
 });
 
-watch(() => [props.points, props.days, props.mode, props.metric], scheduleRender, { deep: true });
+watch(
+  () => [props.points, props.hourlyValues, props.days, props.mode, props.metric],
+  scheduleRender,
+  { deep: true }
+);
 </script>
 
 <template>
