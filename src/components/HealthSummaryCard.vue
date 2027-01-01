@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { ref, computed } from 'vue';
 import { formatRelativeTime } from '../composables/useHealth.js';
 
 const props = defineProps({
@@ -18,6 +18,8 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['select', 'refresh']);
+
+const isExpanded = ref(false);
 
 const hr = computed(() => props.latest?.heartRate || {});
 const spo2 = computed(() => props.latest?.spo2 || {});
@@ -55,7 +57,7 @@ const hrRangeText = computed(() => {
 });
 
 const spo2RangeText = computed(() => {
-  const avg = spo2.value.avg != null ? `均值 ${spo2.value.avg}%` : '均值 --';
+  const avg = spo2.value.avg != null ? `均 ${spo2.value.avg}%` : '均 --';
   const range = (spo2.value.min != null && spo2.value.max != null)
     ? `${spo2.value.min}~${spo2.value.max}%`
     : '--';
@@ -152,7 +154,7 @@ const stepsSubText = computed(() => {
       </div>
     </div>
 
-    <!-- 2x2 数值卡片：心率 / 血氧 / 压力 / 步数 -->
+    <!-- 默认显示第一行：心率 / 血氧 -->
     <div class="grid grid-cols-2 gap-2.5">
       <!-- 心率 -->
       <div class="rounded-lg p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-100 dark:border-rose-900/40 transition-colors">
@@ -191,67 +193,90 @@ const stepsSubText = computed(() => {
           {{ spo2RangeText }}
         </p>
       </div>
-
-      <!-- 压力 -->
-      <div class="rounded-lg p-3 bg-violet-50 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/40 transition-colors">
-        <div class="flex items-center justify-between text-xs text-violet-600 dark:text-violet-400 font-medium">
-          <span class="flex items-center gap-1.5">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
-            </svg>
-            压力
-          </span>
-          <span v-if="stressLevelText" class="text-[10px] px-1.5 py-0.2 rounded bg-violet-100 dark:bg-violet-900/60 text-violet-700 dark:text-violet-300">
-            {{ stressLevelText }}
-          </span>
-        </div>
-        <div class="mt-1 flex items-baseline gap-1">
-          <span class="text-xl font-bold text-violet-600 dark:text-violet-300 tabular-nums">
-            {{ stress.value ?? '--' }}
-          </span>
-          <span class="text-xs text-violet-500/80 dark:text-violet-400/80">分</span>
-        </div>
-        <p class="mt-1 text-[11px] text-violet-700/70 dark:text-violet-300/60 truncate">
-          {{ stressRangeText }}
-        </p>
-      </div>
-
-      <!-- 步数 -->
-      <div class="rounded-lg p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/40 transition-colors">
-        <div class="flex items-center justify-between text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-          <span class="flex items-center gap-1.5">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-            </svg>
-            步数
-          </span>
-          <span v-if="steps.value != null" class="text-[10px] text-emerald-600/80 dark:text-emerald-400/80 tabular-nums">
-            {{ stepsProgress }}%
-          </span>
-        </div>
-        <div class="mt-1 flex items-baseline gap-1">
-          <span class="text-xl font-bold text-emerald-600 dark:text-emerald-300 tabular-nums">
-            {{ stepsDisplay }}
-          </span>
-          <span class="text-xs text-emerald-500/80 dark:text-emerald-400/80">步</span>
-        </div>
-        <div class="mt-1.5 w-full h-1 rounded-full bg-emerald-200/70 dark:bg-emerald-900/60 overflow-hidden">
-          <div class="h-full rounded-full bg-emerald-500 transition-all duration-300" :style="{ width: `${stepsProgress}%` }"></div>
-        </div>
-        <p class="mt-1 text-[11px] text-emerald-700/70 dark:text-emerald-300/60 truncate">
-          {{ stepsSubText }}
-        </p>
-      </div>
     </div>
 
-    <!-- 底部提示 -->
-    <div class="mt-2.5 flex items-center justify-between text-[11px]">
-      <span v-if="latest?.sync?.lastError" class="text-amber-600 dark:text-amber-400 truncate max-w-[180px]" :title="latest.sync.lastError">
+    <!-- 手动展开第二行：压力 / 步数 -->
+    <Transition name="expand-row">
+      <div v-if="isExpanded" class="grid grid-cols-2 gap-2.5 mt-2.5">
+        <!-- 压力 -->
+        <div class="rounded-lg p-3 bg-violet-50 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/40 transition-colors">
+          <div class="flex items-center justify-between text-xs text-violet-600 dark:text-violet-400 font-medium">
+            <span class="flex items-center gap-1.5">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+              压力
+            </span>
+            <span v-if="stressLevelText" class="text-[10px] px-1.5 py-0.2 rounded bg-violet-100 dark:bg-violet-900/60 text-violet-700 dark:text-violet-300">
+              {{ stressLevelText }}
+            </span>
+          </div>
+          <div class="mt-1 flex items-baseline gap-1">
+            <span class="text-xl font-bold text-violet-600 dark:text-violet-300 tabular-nums">
+              {{ stress.value ?? '--' }}
+            </span>
+            <span class="text-xs text-violet-500/80 dark:text-violet-400/80">分</span>
+          </div>
+          <p class="mt-1 text-[11px] text-violet-700/70 dark:text-violet-300/60 truncate">
+            {{ stressRangeText }}
+          </p>
+        </div>
+
+        <!-- 步数 -->
+        <div class="rounded-lg p-3 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/40 transition-colors">
+          <div class="flex items-center justify-between text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+            <span class="flex items-center gap-1.5">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+              </svg>
+              步数
+            </span>
+            <span v-if="steps.value != null" class="text-[10px] text-emerald-600/80 dark:text-emerald-400/80 tabular-nums">
+              {{ stepsProgress }}%
+            </span>
+          </div>
+          <div class="mt-1 flex items-baseline gap-1">
+            <span class="text-xl font-bold text-emerald-600 dark:text-emerald-300 tabular-nums">
+              {{ stepsDisplay }}
+            </span>
+            <span class="text-xs text-emerald-500/80 dark:text-emerald-400/80">步</span>
+          </div>
+          <div class="mt-1.5 w-full h-1 rounded-full bg-emerald-200/70 dark:bg-emerald-900/60 overflow-hidden">
+            <div class="h-full rounded-full bg-emerald-500 transition-all duration-300" :style="{ width: `${stepsProgress}%` }"></div>
+          </div>
+          <p class="mt-1 text-[11px] text-emerald-700/70 dark:text-emerald-300/60 truncate">
+            {{ stepsSubText }}
+          </p>
+        </div>
+      </div>
+    </Transition>
+
+    <!-- 底部提示 + 手动展开/收起按钮 -->
+    <div class="mt-2.5 flex items-center justify-between gap-2 text-[11px]">
+      <span v-if="latest?.sync?.lastError" class="text-amber-600 dark:text-amber-400 truncate max-w-[160px]" :title="latest.sync.lastError">
         同步异常，点击查看
       </span>
-      <span v-else class="text-gray-400 dark:text-gray-500">
-        {{ active ? '正在查看健康体征历史记录' : '点击查看心率 / 血氧 / 压力 / 步数曲线 →' }}
+      <span v-else class="text-gray-400 dark:text-gray-500 truncate">
+        {{ active ? '正在查看体征记录' : '点击查看详情曲线 →' }}
       </span>
+
+      <button
+        type="button"
+        @click.stop="isExpanded = !isExpanded"
+        class="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-gray-500 hover:text-gray-700 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-gray-200 dark:hover:bg-gray-800 transition-colors"
+      >
+        <span>{{ isExpanded ? '收起' : '压力/步数' }}</span>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          class="h-3 w-3 transition-transform duration-200"
+          :class="{ 'rotate-180': isExpanded }"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+        >
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
     </div>
   </div>
 </template>
@@ -274,5 +299,17 @@ const stepsSubText = computed(() => {
 
 .hr-pulse {
   animation: hr-beat 1.8s ease-in-out infinite;
+}
+
+.expand-row-enter-active,
+.expand-row-leave-active {
+  transition: all 0.2s ease;
+  overflow: hidden;
+}
+
+.expand-row-enter-from,
+.expand-row-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
 }
 </style>

@@ -14,6 +14,7 @@ const props = defineProps({
 });
 const recentApps = ref([]);
 const error = ref(null);
+const isLoading = ref(false);
 const isExpanded = ref(false); // 控制展开收起状态
 const showLimit = ref(5); // 默认显示的条数
 
@@ -67,6 +68,7 @@ const toggleExpanded = () => {
 
 // 获取最近使用的应用
 const fetchRecentApps = async () => {
+  isLoading.value = true;
   try {
     error.value = null;
     const response = await fetch(`${API_BASE}/recent/${props.deviceId}`);
@@ -76,6 +78,8 @@ const fetchRecentApps = async () => {
     recentApps.value = data.data;
   } catch (err) {
     error.value = `获取最近应用失败: ${err.message}`;
+  } finally {
+    isLoading.value = false;
   }
 };
 
@@ -106,6 +110,25 @@ watch(() => props.refreshTrigger, fetchRecentApps);
     <!-- 标题 -->
     <div class="flex justify-between items-center mb-4">
       <h3 class="text-lg font-medium">最近使用的应用</h3>
+      <button
+          @click="fetchRecentApps"
+          :disabled="isLoading"
+          class="px-2.5 py-1 text-xs bg-gray-100 rounded-md hover:bg-gray-200 transition-colors dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 disabled:opacity-60"
+          title="刷新最近使用的应用"
+      >
+        <span class="flex items-center gap-1">
+          <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-3.5 w-3.5 stroke-current"
+              :class="{ 'animate-spin': isLoading }"
+              fill="none"
+              viewBox="0 0 24 24"
+          >
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+          刷新
+        </span>
+      </button>
     </div>
 
     <!-- 错误提示 -->
