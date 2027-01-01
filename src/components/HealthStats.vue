@@ -102,7 +102,7 @@ const syncHint = computed(() => {
   const s = props.latest?.sync;
   if (!s) return '';
   if (s.lastError) return `最近同步失败：${s.lastError}`;
-  if (s.lastSyncAt) return `上次同步：${formatRelativeTime(s.lastSyncAt)} · 每 ${s.intervalMinutes || 3} 分钟自动更新`;
+  if (s.lastSyncAt) return `上次同步：${formatRelativeTime(s.lastSyncAt)} · 每 ${s.intervalMinutes || 1} 分钟自动更新`;
   if (!s.configured) return '后端尚未配置华为运动健康 Token';
   return '';
 });
@@ -173,9 +173,9 @@ watch(
       </div>
     </div>
 
-    <!-- 图表区域 -->
-    <div class="space-y-6">
-      <div class="p-4 rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-[#1d1f20]">
+    <!-- 图表区域（避免使用被全局样式限制为 320px 宽度的 space-y-6） -->
+    <div class="flex flex-col gap-6 w-full">
+      <div class="w-full p-4 rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-[#1d1f20]">
         <div class="flex items-center justify-between mb-3">
           <h3 class="text-base font-semibold text-gray-800 dark:text-gray-100">
             {{ isDaily ? '心率变化曲线' : '心率趋势' }}
@@ -185,7 +185,7 @@ watch(
           </span>
         </div>
 
-        <div v-if="loading && !hasHrData" class="h-64 flex items-center justify-center text-sm text-gray-400">
+        <div v-if="loading && !hasHrData" class="h-72 flex items-center justify-center text-sm text-gray-400">
           加载中...
         </div>
         <HealthChart
@@ -200,7 +200,7 @@ watch(
         </div>
       </div>
 
-      <div class="p-4 rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-[#1d1f20]">
+      <div class="w-full p-4 rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-[#1d1f20]">
         <div class="flex items-center justify-between mb-3">
           <h3 class="text-base font-semibold text-gray-800 dark:text-gray-100">
             {{ isDaily ? '血氧饱和度记录 (SpO₂)' : '血氧趋势 (SpO₂)' }}
@@ -210,7 +210,7 @@ watch(
           </span>
         </div>
 
-        <div v-if="loading && !hasSpo2Data" class="h-64 flex items-center justify-center text-sm text-gray-400">
+        <div v-if="loading && !hasSpo2Data" class="h-72 flex items-center justify-center text-sm text-gray-400">
           加载中...
         </div>
         <HealthChart

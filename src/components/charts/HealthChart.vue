@@ -226,7 +226,7 @@ const renderChart = () => {
         x: {
           ticks: {
             color: cfg.textColor,
-            maxTicksLimit: props.mode === 'daily' ? 12 : 15,
+            maxTicksLimit: props.mode === 'daily' ? 14 : 15,
             maxRotation: 0
           },
           grid: {
@@ -286,7 +286,7 @@ watch(() => [props.points, props.days, props.mode, props.metric], scheduleRender
 </script>
 
 <template>
-  <div class="w-full h-64 relative">
+  <div class="w-full h-72 relative">
     <canvas ref="canvasRef"></canvas>
   </div>
 </template>

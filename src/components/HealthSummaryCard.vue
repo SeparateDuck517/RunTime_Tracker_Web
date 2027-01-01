@@ -23,8 +23,22 @@ const hr = computed(() => props.latest?.heartRate || {});
 const spo2 = computed(() => props.latest?.spo2 || {});
 
 const updatedText = computed(() => {
-  const ts = hr.value.timestamp || props.latest?.sync?.lastSyncAt || spo2.value.timestamp;
+  const ts = props.latest?.sync?.lastSyncAt || hr.value.timestamp || spo2.value.timestamp;
   return formatRelativeTime(ts);
+});
+
+const updatedTooltip = computed(() => {
+  const parts = [];
+  if (props.latest?.sync?.lastSyncAt) {
+    parts.push(`云端同步：${formatRelativeTime(props.latest.sync.lastSyncAt)}`);
+  }
+  if (hr.value.timestamp) {
+    parts.push(`心率测量：${formatRelativeTime(hr.value.timestamp)}`);
+  }
+  if (spo2.value.timestamp) {
+    parts.push(`血氧测量：${formatRelativeTime(spo2.value.timestamp)}`);
+  }
+  return parts.join(' | ');
 });
 
 const hrRangeText = computed(() => {
@@ -75,7 +89,7 @@ const spo2RangeText = computed(() => {
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">
-        <span class="text-[11px] text-gray-400 dark:text-gray-500 whitespace-nowrap">{{ updatedText }}</span>
+        <span class="text-[11px] text-gray-400 dark:text-gray-500 whitespace-nowrap" :title="updatedTooltip">{{ updatedText }}</span>
         <button
           type="button"
           @click.stop="emit('refresh')"

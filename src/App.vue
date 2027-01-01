@@ -121,7 +121,7 @@ onMounted(async () => {
         if (showHealth.value) {
             fetchHealthLatest();
         }
-    }, 60000);
+    }, 30000);
 });
 
 onUnmounted(() => {
